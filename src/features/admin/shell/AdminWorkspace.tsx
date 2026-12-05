@@ -10,6 +10,7 @@ import {
 } from '../../../shared/api'
 import { t } from '../../../shared/i18n'
 import '../styles/users/account-settings.css'
+import '../styles/users/telegram-settings.css'
 import '../styles/users/account-settings-responsive.css'
 import '../styles/mail/admin-mail-management.css'
 import '../styles/shell/admin-workspace.css'
@@ -182,7 +183,7 @@ export function AdminWorkspace({
       />
 
       <div className="admin-detail-grid">
-        <DomainManagement domains={domains} onChanged={onDomainsChanged} />
+        <DomainManagement domains={domains} onChanged={onDomainsChanged} canCleanup={user.role === 'super_admin'} />
 
         <StoragePolicySettings canBrowseBackups={user.role === 'super_admin'} />
 

@@ -2,6 +2,7 @@ import { isD1QuotaError } from '../d1/quota-guard'
 import { expireTemporaryAccounts } from '../../features/auth/account/account-api'
 import { purgeUserDraft } from '../../features/drafts/draft-api'
 import { permanentlyDeleteMessage, purgePendingObjectDeletions } from '../../features/messages/message-storage'
+import { recoverDomainCleanupDispatch } from '../../features/admin/domains/domain-cleanup-store'
 import { enqueueMissingMessageSearch } from '../../shared/mail/message-search'
 import { ensureSchema } from '../d1/schema'
 import { enqueueDueGmailSyncs } from '../../features/gmail/gmail-sync'
@@ -14,6 +15,8 @@ import {
   enqueueDueLinuxDoMailSyncs,
 } from '../../features/external-mail/external-mail-sync'
 import { startScheduledBackup } from '../../features/admin/settings/storage-policy'
+import { scheduleExpiredMailboxes } from '../../features/mailboxes/mailbox-expiry'
+import type { MailboxCleanupGuard } from '../../features/mailboxes/mailbox-availability'
 import type { Env } from '../../app/types'
 
 const CLEANUP_INTERVAL_SECONDS = 6 * 60 * 60
@@ -99,15 +102,18 @@ export async function purgeMailboxMessagesBatch(
   env: Env,
   userId: string,
   mailboxAddress: string,
+  guard: MailboxCleanupGuard = {},
 ): Promise<number> {
   const { results } = await env.DB.prepare(
     `SELECT m.id, m.raw_key, m.body_key, m.quota_bytes
        FROM messages m
        JOIN mailboxes mb ON mb.address = m.mailbox_address
-      WHERE mb.user_id = ? AND mb.address = ?
+      WHERE mb.user_id = ? AND mb.address = ? AND mb.is_hidden = 1 AND mb.cleanup_job_id IS ?
+        AND (mb.cleanup_job_id IS NOT NULL OR (mb.expiry_claim IS ? AND (? IS NOT NULL OR mb.generation = ?)))
       ORDER BY m.id
       LIMIT ?`,
-  ).bind(userId, mailboxAddress, CLEANUP_BATCH_SIZE).all<{
+  ).bind(userId, mailboxAddress, guard.domainCleanupId ?? null, guard.expiryClaim ?? null,
+    guard.expiryClaim ?? null, guard.generation ?? '', CLEANUP_BATCH_SIZE).all<{
     id: string
     raw_key: string | null
     body_key: string | null
@@ -123,6 +129,7 @@ export async function purgeDeletedAccountBatch(env: Env, cutoff: number): Promis
   const user = await env.DB.prepare(
     `SELECT id FROM users
       WHERE role IN ('user', 'temporary') AND deleted_at IS NOT NULL AND deleted_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM mailboxes mb WHERE mb.user_id = users.id AND mb.cleanup_job_id IS NOT NULL)
       ORDER BY deleted_at, id
       LIMIT 1`,
   ).bind(cutoff).first<{ id: string }>()
@@ -176,6 +183,7 @@ async function startRetentionCleanup(env: Env, now: number): Promise<void> {
 export async function cleanup(env: Env): Promise<void> {
   await ensureSchema(env.DB)
   const now = Math.floor(Date.now() / 1000)
+  await scheduleExpiredMailboxes(env, now)
   await expireTemporaryAccounts(env, now)
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),
@@ -198,6 +206,11 @@ export async function cleanup(env: Env): Promise<void> {
       .bind(now - 24 * 60 * 60),
     env.DB.prepare('DELETE FROM yandex_mail_validation_limits WHERE updated_at < ?')
       .bind(now - 24 * 60 * 60),
+    env.DB.prepare(`UPDATE mailbox_transfers SET status = 'expired'
+      WHERE id IN (SELECT id FROM mailbox_transfers WHERE status = 'pending' AND expires_at <= ? LIMIT 100)`).bind(now),
+    env.DB.prepare(`DELETE FROM mailbox_transfers WHERE id IN (
+      SELECT id FROM mailbox_transfers WHERE status <> 'pending' AND expires_at < ? LIMIT 100
+    )`).bind(now - 90 * 86400),
   ])
   try {
     await enqueueMissingMessageSearch(env)
@@ -248,6 +261,7 @@ export async function cleanup(env: Env): Promise<void> {
     console.error('Unable to enqueue Linux DO Mail synchronization', error)
   }
   await purgePendingObjectDeletions(env)
+  await recoverDomainCleanupDispatch(env)
   await startScheduledBackup(env, now)
   await startRetentionCleanup(env, now)
 }

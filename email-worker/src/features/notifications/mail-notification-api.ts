@@ -1,17 +1,17 @@
 import { cachedNotification, cacheNotification, notificationStamp, notificationVersionStatement } from './notification-cache'
 import type { Env, SessionUser } from '../../app/types'
 
-const SOURCES = [
+export const SOURCES = [
   'omnimail', 'icloud', 'linuxdo', 'gmail', 'microsoft', 'qq', 'naver', 'yandex',
 ] as const
-type NotificationSource = typeof SOURCES[number]
+export type NotificationSource = typeof SOURCES[number]
 
-const MESSAGE_SELECTS: Record<NotificationSource, string> = {
+export const MESSAGE_SELECTS: Record<NotificationSource, string> = {
   omnimail: `SELECT 'omnimail' AS source, '' AS account_id, m.id AS message_id,
     m.sender_name, m.sender_address, m.subject, COALESCE(m.received_at, m.created_at) AS message_date,
     m.is_read
     FROM messages m JOIN mailboxes mb ON mb.address = m.mailbox_address
-    WHERE mb.user_id = ? AND m.direction = 'incoming' AND m.folder = 'inbox' AND m.status = 'ready'`,
+    WHERE mb.user_id = ? AND mb.cleanup_job_id IS NULL AND m.direction = 'incoming' AND m.folder = 'inbox' AND m.status = 'ready'`,
   icloud: `SELECT 'icloud' AS source, a.id AS account_id, CAST(m.imap_uid AS TEXT) AS message_id,
     m.sender_name, m.sender_address, m.subject, m.internal_date AS message_date, m.is_read
     FROM icloud_imap_messages m JOIN icloud_accounts a ON a.id = m.account_id

@@ -1,4 +1,5 @@
 import { enAdmin } from './admin'
+import { enDomains } from './domains'
 import { enMailCredentials } from './mail-credentials'
 import { enAdminMail } from './admin-mail'
 import { enApi } from './api'
@@ -19,10 +20,12 @@ import { enRateLimit } from './rate-limit'
 import { enQqMail } from './qq-mail'
 import { enSecurity } from './security'
 import { enVersion } from './version'
+import { enTelegram } from './telegram'
 
 export const englishTranslations: Record<string, string> = {
   ...enMailCredentials,
   ...enAdmin,
+  ...enDomains,
   ...enAdminMail,
   ...enInvites,
   ...enErrors,
@@ -34,6 +37,7 @@ export const englishTranslations: Record<string, string> = {
   ...enMailboxSettings,
   ...enRateLimit,
   ...enVersion,
+  ...enTelegram,
   ...enICloud,
   ...enLinuxDoMail,
   ...enGmail,

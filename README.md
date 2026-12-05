@@ -51,8 +51,8 @@
 
 | 产品层 | 当前版本 | 支持层级 | 职责与兼容关系 |
 | --- | --- | --- | --- |
-| Web + Worker API | [`1.1.2`](https://github.com/mibgb65-cloud/OmniMail/releases/tag/v1.1.2) | 稳定兼容基线 | 核心服务、Webmail、数据和所有邮箱来源；自托管实例的唯一服务端 |
-| OmniMail Float | [`1.0.0`](https://github.com/mibgb65-cloud/OmniMail/releases/tag/float-v1.0.0) | 稳定兼容基线 | Chrome Manifest V3 浏览器协作层；连接 Web/API `1.x`，不直连第三方邮箱 |
+| Web + Worker API | [`1.3.0`](https://github.com/mibgb65-cloud/OmniMail/releases/tag/v1.3.0) | 稳定兼容基线 | 核心服务、Webmail、数据和所有邮箱来源；自托管实例的唯一服务端 |
+| OmniMail Float | [`1.0.2`](https://github.com/mibgb65-cloud/OmniMail/releases/tag/float-v1.0.2) | 稳定兼容基线 | Chrome Manifest V3 浏览器协作层；连接 Web/API `1.x`，不直连第三方邮箱 |
 | Android | [`0.3.0`](https://github.com/mibgb65-cloud/OmniMail/releases/tag/android-v0.3.0) | 独立预览版 | 原生移动客户端；仍处于 `0.x`，兼容承诺和发布节奏独立于 Web/Float |
 
 ### 支持层级
@@ -67,6 +67,20 @@
 
 ### 1.x 兼容边界
 
+- Web `1.2.0 → 1.3.0` 新增域名关联邮箱列表、保留历史的配置移除和主管理员后台批量清理。
+  升级需应用 `0041` D1 迁移，复用现有 Cleanup Workflow，不新增 Secret 或服务。
+  升级与活动任务回滚限制见 [Web 1.3.0 发布说明](docs/releases/web/v1.3.0.md)。
+
+- Web `1.1.4 → 1.2.0` 新增可选 Telegram 私聊提醒、主邮箱正文转发，并修复 Linux DO 打开后同步已读。
+  升级需应用 `0038–0040` D1 迁移并部署通知 Queue；Telegram Bot Secret 为可选项。
+  升级与回滚步骤见 [Web 1.2.0 发布说明](docs/releases/web/v1.2.0.md)。
+- Web `1.1.3 → 1.1.4` 加强邮件列表已读和未读的字重与预览对比，不新增数据库迁移或 API 变更。
+  升级步骤见 [Web 1.1.4 发布说明](docs/releases/web/v1.1.4.md)。
+- Float `1.0.1 → 1.0.2` 同步邮件列表视觉区分，并在 iCloud IMAP 邮件打开后更新列表已读状态。
+  兼容性和安装方式见 [Float 1.0.2 发布说明](docs/releases/float/float-v1.0.2.md)。
+- Web `1.1.2 → 1.1.3` 修复添加 Gmail 账号时无法直接粘贴带空格分组应用密码的问题，不新增数据库迁移或 API 变更。
+  应用密码校验改为按 Unicode 空格分隔符与零宽字符统一剥离；已连接账号无需重新验证。
+  升级步骤见 [Web 1.1.3 发布说明](docs/releases/web/v1.1.3.md)。
 - Web `1.1.1 → 1.1.2` 修复 NAVER、Yandex 的默认启用和入口显示，不新增数据库迁移或 API 变更。
   两个旧 IMAP 环境开关已移除；有效密钥即可启用，系统设置仅控制入口显示，已有隐藏设置继续保留。
   升级步骤及旧开关行为变化见 [Web 1.1.2 发布说明](docs/releases/web/v1.1.2.md)。
@@ -128,6 +142,7 @@ Serverless Webmail：
 - 左侧草稿箱默认保留最近 5 封未发送邮件，管理员可按用户级别设置 1–20 封上限；
   草稿附件随草稿自动保存
 - Webmail 打开期间可选浏览器新邮件通知
+- 可选 Telegram 私聊新邮件提醒；配置步骤见 [Telegram 通知指南](docs/TELEGRAM_NOTIFICATIONS.md)
 
 ### iCloud 隐藏邮箱
 
@@ -625,8 +640,9 @@ Builds 检测到分支更新后会自动构建、迁移并重新部署。
 若要启用独立的 **Linux DO 邮箱** 工作区，配置统一
 `MAIL_CREDENTIALS_KEY`（兼容原 `LINUX_DO_MAIL_CREDENTIALS_KEY`）。每个 OmniMail 用户可连接一个完整的 `@linux.do`
 邮箱用户名，并填写密码或认证令牌；推荐使用 Linux DO Mail 提供的可撤销专用令牌。
-工作区按用户操作读取 INBOX 最近 20 封邮件和单封正文，不执行后台同步。已连接账号可
-通过官方 SMTP 465 向单个收件人发信，`From` 固定为已验证的账号地址，并复用现有队列、
+工作区按用户操作读取 INBOX 最近 20 封邮件和单封正文，不执行后台同步。
+打开正文后同步标记服务器已读并更新列表状态；已读写入失败时仍可阅读正文。
+已连接账号可通过官方 SMTP 465 向单个收件人发信，`From` 固定为已验证的账号地址，并复用现有队列、
 幂等和限速保护；当前不支持附件或向服务器 Sent 文件夹追加副本。账号也可先验证再替换
 密码或认证令牌；验证失败时仍保留原凭据。
 
@@ -787,7 +803,7 @@ OmniMail 的各客户端连接同一套 Worker JSON API，但按产品层使用�
 
 ## 浏览器悬浮扩展
 
-仓库内置 OmniMail Float `1.0.0` Chrome Manifest V3 扩展，可在普通网页显示隔离的
+仓库内置 OmniMail Float `1.0.2` Chrome Manifest V3 扩展，可在普通网页显示隔离的
 悬浮面板，
 支持跳转 OmniMail 网站授权、生成普通邮箱或 iCloud 隐藏地址、复制或填入当前网页，
 查看 OmniMail、iCloud、Linux DO、Gmail、Microsoft、QQ、NAVER 与 Yandex 邮箱的来信，
@@ -795,7 +811,7 @@ OmniMail 的各客户端连接同一套 Worker JSON API，但按产品层使用�
 扩展通过 PKCE 一次性授权码获得可随时撤销的设备令牌。
 
 - [Chrome Web Store 安装](https://chromewebstore.google.com/detail/omnimail-float/fpeecjailboemocpmpcbjaghpkpcaihf)
-- [Float `1.0.0` Release 与开发者模式 ZIP](https://github.com/mibgb65-cloud/OmniMail/releases/tag/float-v1.0.0)
+- [Float `1.0.2` Release 与开发者模式 ZIP](https://github.com/mibgb65-cloud/OmniMail/releases/tag/float-v1.0.2)
 
 Chrome Web Store 需要经过 Google 审核，因此商店显示版本可能暂时落后于 GitHub Release；
 两种渠道应使用相同版本的发布构建，不要把仓库源码压缩包当作扩展安装包。
