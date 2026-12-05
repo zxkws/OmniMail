@@ -61,6 +61,8 @@ export async function handleOperatorNotification(env: Env, request: Request): Pr
   const mailbox = await env.DB.prepare(
     `SELECT address FROM mailboxes
       WHERE user_id = ? AND is_active = 1 AND is_hidden = 0
+        AND archive_of IS NULL AND cleanup_job_id IS NULL
+        AND (expires_at IS NULL OR expires_at > unixepoch())
       ORDER BY is_primary DESC, created_at ASC
       LIMIT 1`,
   ).bind(user.id).first<{ address: string }>()
